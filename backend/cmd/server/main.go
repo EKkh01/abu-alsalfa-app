@@ -40,6 +40,7 @@ func main() {
 	memberHandler := &handlers.MemberHandler{}
 	drawHandler := &handlers.DrawHandler{}
 	paymentHandler := &handlers.PaymentHandler{}
+	vipHandler := &handlers.VIPHandler{}
 
 	// ============================================================
 	// Routes: المصادقة (لا تحتاج توكن)
@@ -49,6 +50,7 @@ func main() {
 		auth.POST("/send-otp", authHandler.SendOTP)
 		auth.POST("/verify-otp", authHandler.VerifyOTP)
 		auth.POST("/admin/login", authHandler.AdminLogin)
+		auth.POST("/member/login", authHandler.MemberLoginByCode)
 		auth.POST("/setup-admin", authHandler.SetupFirstAdmin) // مرة واحدة فقط
 	}
 
@@ -65,6 +67,7 @@ func main() {
 			salafs.GET("/:id", salfaHandler.Get)
 			salafs.PUT("/:id", middleware.AdminRequired(), salfaHandler.Update)
 			salafs.PATCH("/:id/activate", middleware.AdminRequired(), salfaHandler.Activate)
+			salafs.DELETE("/:id", middleware.AdminRequired(), salfaHandler.Delete)
 
 			// --- المشتركين ---
 			salafs.POST("/:id/members", middleware.AdminRequired(), memberHandler.AddMember)
@@ -90,6 +93,10 @@ func main() {
 		api.PATCH("/payments/:paymentId/unpay", middleware.AdminRequired(), paymentHandler.MarkAsUnpaid)
 		// --- تبديل حالة الاستلام ---
 		api.PATCH("/draw/:resultId/toggle-received", middleware.AdminRequired(), drawHandler.ToggleReceived)
+
+		// --- اشتراكات VIP ---
+		api.POST("/vip/request", vipHandler.RequestCode)
+		api.POST("/vip/activate", vipHandler.ActivateCode)
 	}
 
 	// تشغيل السيرفر

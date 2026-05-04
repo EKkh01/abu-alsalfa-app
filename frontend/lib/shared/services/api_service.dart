@@ -57,11 +57,18 @@ class ApiService {
     }
     return res.data;
   }
-
-  Future<Map<String, dynamic>> adminLogin(String phone, String password) async {
+  Future<Map<String, dynamic>> memberLogin(String phone, String code) async {
+    final res = await _dio.post('/auth/member/login', data: {'phone': phone, 'code': code});
+    await _saveToken(res.data['token']);
+    if (res.data['user'] != null) {
+      await _storage.write(key: AppConstants.userDataKey, value: jsonEncode(res.data['user']));
+    }
+    return res.data;
+  }
+  Future<Map<String, dynamic>> adminLogin(String name, String phone) async {
     final res = await _dio.post('/auth/admin/login', data: {
+      'name': name,
       'phone': phone,
-      'password': password,
     });
     await _saveToken(res.data['token']);
     if (res.data['user'] != null) {
@@ -180,6 +187,23 @@ class ApiService {
     return res.data;
   }
 
+  // ===== VIP Subscription =====
+  Future<Map<String, dynamic>> activateVIPCode(String code) async {
+    final res = await _dio.post('/vip/activate', data: {'code': code});
+    return res.data;
+  }
+
+  Future<Map<String, dynamic>> requestVIPCode() async {
+    final res = await _dio.post('/vip/request');
+    return res.data;
+  }
+
+  // ===== Delete Salfa =====
+  Future<Map<String, dynamic>> deleteSalfa(String salfaId) async {
+    final res = await _dio.delete('/salafs/$salfaId');
+    return res.data;
+  }
+
   // ===== Helpers =====
   Future<void> _saveToken(String token) async {
     await _storage.write(key: AppConstants.jwtTokenKey, value: token);
@@ -199,6 +223,10 @@ class ApiService {
     final data = await _storage.read(key: AppConstants.userDataKey);
     if (data == null) return null;
     return jsonDecode(data);
+  }
+
+  Future<void> updateSavedUser(Map<String, dynamic> newUserData) async {
+    await _storage.write(key: AppConstants.userDataKey, value: jsonEncode(newUserData));
   }
 }
 

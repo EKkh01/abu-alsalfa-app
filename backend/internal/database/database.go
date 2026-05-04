@@ -2,9 +2,10 @@ package database
 
 import (
 	"log"
+	"abu-alsalfa/internal/config"
 	"abu-alsalfa/internal/models"
 
-	"github.com/glebarez/sqlite"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -13,14 +14,14 @@ var DB *gorm.DB
 
 func Connect() {
 	var err error
-	DB, err = gorm.Open(sqlite.Open("abu_alsalfa.db"), &gorm.Config{
+	DB, err = gorm.Open(mysql.Open(config.App.DBDSN), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
 	})
 	if err != nil {
-		log.Fatalf("❌ فشل الاتصال بقاعدة البيانات: %v", err)
+		log.Fatalf("❌ فشل الاتصال بقاعدة البيانات MySQL: %v\n⚠️ تأكد من تشغيل خادم MySQL وإنشاء قاعدة البيانات '%s' في MySQL Workbench", err, config.App.DBName)
 	}
 
-	log.Println("✅ تم الاتصال بقاعدة البيانات SQLite بنجاح")
+	log.Println("✅ تم الاتصال بقاعدة البيانات MySQL بنجاح")
 	autoMigrate()
 }
 
@@ -31,9 +32,12 @@ func autoMigrate() {
 		&models.Member{},
 		&models.DrawResult{},
 		&models.Payment{},
+		&models.VIPCode{},
 	)
 	if err != nil {
 		log.Fatalf("❌ فشل AutoMigrate: %v", err)
 	}
 	log.Println("✅ تم تحديث هيكل قاعدة البيانات بنجاح")
+
+	// تم التحقق من هيكل قاعدة البيانات بنجاح
 }

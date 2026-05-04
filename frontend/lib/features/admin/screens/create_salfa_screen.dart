@@ -21,12 +21,33 @@ class _CreateSalfaScreenState extends State<CreateSalfaScreen> {
   bool _isLoading = false;
 
   @override
+  void initState() {
+    super.initState();
+    _totalMonthsController.addListener(_updateEndDate);
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _totalShareAmountController.dispose();
     _monthlyInstallmentController.dispose();
     _totalMonthsController.dispose();
     super.dispose();
+  }
+
+  void _updateEndDate() {
+    if (_startDate != null && _totalMonthsController.text.isNotEmpty) {
+      int? months = int.tryParse(_totalMonthsController.text);
+      if (months != null && months > 0) {
+        setState(() {
+          _endDate = DateTime(
+            _startDate!.year,
+            _startDate!.month + months,
+            _startDate!.day,
+          );
+        });
+      }
+    }
   }
 
   void _submit() async {
@@ -83,19 +104,10 @@ class _CreateSalfaScreenState extends State<CreateSalfaScreen> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (date != null) {
-      setState(() => _startDate = date);
-    }
-  }
-
-  void _pickEndDate() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _startDate ?? DateTime.now().add(const Duration(days: 30)),
-      firstDate: _startDate ?? DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-    );
-    if (date != null) {
-      setState(() => _endDate = date);
+      setState(() {
+        _startDate = date;
+        _updateEndDate();
+      });
     }
   }
 
@@ -199,25 +211,17 @@ class _CreateSalfaScreenState extends State<CreateSalfaScreen> {
                 const SizedBox(height: 24),
 
                 // 6. الشهر واليوم الذي تنتهي به السلفة
-                const Text('6. تاريخ نهاية السلفة (يتم إدخاله يدوياً)', style: TextStyle(color: AppColors.goldAccent, fontSize: 16)),
+                const Text('6. تاريخ نهاية السلفة (يتم حسابه تلقائياً)', style: TextStyle(color: AppColors.goldAccent, fontSize: 16)),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(color: const Color(0xFF1E254A), borderRadius: BorderRadius.circular(16)),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     title: Text(
-                      _endDate == null ? 'لم يتم الاختيار' : '${_endDate!.year}/${_endDate!.month}/${_endDate!.day}',
+                      _endDate == null ? 'أدخل تاريخ البداية وعدد المشاركين' : '${_endDate!.year}/${_endDate!.month}/${_endDate!.day}',
                       style: const TextStyle(color: Colors.white, fontSize: 16),
                     ),
-                    trailing: ElevatedButton.icon(
-                      onPressed: _pickEndDate,
-                      icon: const Icon(Icons.calendar_today, size: 18),
-                      label: const Text('اختيار'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        minimumSize: const Size(0, 40),
-                      ),
-                    ),
+                    trailing: const Icon(Icons.lock, color: Colors.white54, size: 18),
                   ),
                 ),
                 const SizedBox(height: 48),

@@ -4,6 +4,7 @@ import '../../../shared/services/api_service.dart';
 import '../../auth/screens/login_screen.dart';
 import 'create_salfa_screen.dart';
 import 'salfa_details_screen.dart';
+import 'vip_activation_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -15,6 +16,9 @@ class AdminDashboard extends StatefulWidget {
 class _AdminDashboardState extends State<AdminDashboard> {
   List<dynamic> _salafs = [];
   bool _isLoading = true;
+  bool _isVIP = false;
+  String _userName = '';
+  String _userPhone = '';
 
   @override
   void initState() {
@@ -25,9 +29,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Future<void> _fetchSalafs() async {
     try {
       final res = await apiService.getSalafs();
+      final user = await apiService.getSavedUser();
+      
       if (mounted) {
         setState(() {
           _salafs = res['salafs'] ?? [];
+          _isVIP = user?['is_vip'] == true;
+          _userName = user?['name'] ?? 'مستخدم';
+          _userPhone = user?['phone'] ?? '';
           _isLoading = false;
         });
       }
@@ -53,6 +62,17 @@ class _AdminDashboardState extends State<AdminDashboard> {
       appBar: AppBar(
         title: const Text('لوحة تحكم أبو السلفة'),
         actions: [
+          if (!_isVIP)
+            TextButton.icon(
+              onPressed: () async {
+                final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VipActivationScreen()));
+                if (result == true) {
+                  _fetchSalafs();
+                }
+              },
+              icon: const Icon(Icons.workspace_premium, color: AppColors.goldAccent),
+              label: const Text('VIP', style: TextStyle(color: AppColors.goldAccent, fontWeight: FontWeight.bold)),
+            ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
@@ -60,13 +80,82 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _salafs.isEmpty
-              ? _buildEmptyState(context)
-              : _buildSalafsList(),
+      body: Column(
+        children: [
+          // Header showing user info
+          if (!_isLoading)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1E254A),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'مرحباً، $_userName 👋',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.phone_android, size: 16, color: Colors.white54),
+                      const SizedBox(width: 4),
+                      Text(
+                        _userPhone,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.white54,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      if (_isVIP) ...[
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.goldAccent.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.goldAccent),
+                          ),
+                          child: const Text('حساب VIP 👑', style: TextStyle(color: AppColors.goldAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                        )
+                      ]
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _salafs.isEmpty
+                    ? _buildEmptyState(context)
+                    : _buildSalafsList(),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
+          if (!_isVIP && _salafs.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('النسخة المجانية تسمح بإنشاء سلفة واحدة فقط. يرجى الترقية إلى VIP.')),
+            );
+            final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VipActivationScreen()));
+            if (result == true) _fetchSalafs();
+            return;
+          }
+
           final result = await Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const CreateSalfaScreen()),
           );

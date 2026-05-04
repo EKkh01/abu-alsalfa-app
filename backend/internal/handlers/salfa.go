@@ -57,22 +57,34 @@ func (h *SalfaHandler) Create(c *gin.Context) {
 // List - GET /api/salafs
 func (h *SalfaHandler) List(c *gin.Context) {
 	adminID := middleware.GetCurrentUserID(c)
-	role := middleware.GetCurrentRole(c)
 
-	var salafs []models.Salfa
-
-	query := database.DB.Preload("Members")
-	if role == models.RoleAdmin {
-		query = query.Where("created_by_id = ?", adminID)
-	} else {
-		// المشترك يرى السلفات التي هو عضو فيها
-		query = query.Joins("JOIN members ON members.salfa_id = salafs.id AND members.deleted_at IS NULL").
-			Where("members.user_id = ?", adminID)
-	}
-
-	if err := query.Find(&salafs).Error; err != nil {
+	var salafsCreated []models.Salfa
+	if err := database.DB.Preload("Members").Where("created_by_id = ?", adminID).Find(&salafsCreated).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "فشل جلب السلفات"})
 		return
+	}
+
+	var salafIDs []string
+	database.DB.Model(&models.Member{}).Where("user_id = ?", adminID).Pluck("salfa_id", &salafIDs)
+
+	var salafsAsMember []models.Salfa
+	if len(salafIDs) > 0 {
+		database.DB.Preload("Members").Where("id IN ?", salafIDs).Find(&salafsAsMember)
+	}
+
+	var salafs []models.Salfa
+	salafs = append(salafs, salafsCreated...)
+
+	seen := make(map[string]bool)
+	for _, s := range salafsCreated {
+		seen[s.ID.String()] = true
+	}
+
+	for _, s := range salafsAsMember {
+		if !seen[s.ID.String()] {
+			salafs = append(salafs, s)
+			seen[s.ID.String()] = true
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"salafs": salafs, "count": len(salafs)})
@@ -189,3 +201,35 @@ func (h *SalfaHandler) Activate(c *gin.Context) {
 	database.DB.Model(&salfa).Update("status", models.SalfaStatusActive)
 	c.JSON(http.StatusOK, gin.H{"message": "تم تفعيل السلفة ✅", "salfa": salfa})
 }
+
+// Delete - DELETE /api/salafs/:id
+func (h *SalfaHandler) Delete(c *gin.Context) {
+	salfaID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "معرف السلفة غير صحيح"})
+		return
+	}
+
+	var salfa models.Salfa
+	if err := database.DB.First(&salfa, "id = ?", salfaID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "السلفة غير موجودة"})
+		return
+	}
+
+	// Delete connected records manually or via cascades
+	tx := database.DB.Begin()
+	tx.Where("salfa_id = ?", salfaID).Delete(&models.Payment{})
+	tx.Where("salfa_id = ?", salfaID).Delete(&models.DrawResult{})
+	tx.Where("salfa_id = ?", salfaID).Delete(&models.Member{})
+	
+	if err := tx.Delete(&salfa).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "فشل حذف السلفة"})
+		return
+	}
+
+	tx.Commit()
+
+	c.JSON(http.StatusOK, gin.H{"message": "تم حذف السلفة بنجاح"})
+}
+

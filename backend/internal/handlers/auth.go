@@ -112,11 +112,10 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 }
 
 // AdminLogin - POST /api/auth/admin/login
-// دخول أبو السلفة بكلمة المرور
 func (h *AuthHandler) AdminLogin(c *gin.Context) {
 	var req struct {
-		Phone    string `json:"phone" binding:"required"`
-		Password string `json:"password" binding:"required"`
+		Name  string `json:"name" binding:"required"`
+		Phone string `json:"phone" binding:"required"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -124,37 +123,27 @@ func (h *AuthHandler) AdminLogin(c *gin.Context) {
 		return
 	}
 
-	// جلب المستخدم
+	// جلب المستخدم أو إنشاء مستخدم جديد
 	var user models.User
-	if err := database.DB.Where("phone = ? AND role = ?", req.Phone, models.RoleAdmin).
-		First(&user).Error; err != nil {
-		// تحقق من الإعدادات للآدمن الأول
-		if req.Phone == config.App.AdminPhone && req.Password == config.App.AdminPassword {
-			// إنشاء حساب الآدمن الأول تلقائياً
-			hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
-			user = models.User{
-				Phone:    req.Phone,
-				Name:     "أبو السلفة",
-				Role:     models.RoleAdmin,
-				Password: string(hashedPassword),
-			}
-			database.DB.Create(&user)
-		} else {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "بيانات الدخول غير صحيحة"})
+	if err := database.DB.Where("phone = ?", req.Phone).First(&user).Error; err != nil {
+		user = models.User{
+			Phone: req.Phone,
+			Name:  req.Name,
+			Role:  models.RoleAdmin,
+		}
+		if err := database.DB.Create(&user).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "فشل إنشاء حساب الآدمن"})
 			return
 		}
-	}
-
-	// التحقق من كلمة المرور
-	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-		// التحقق من الـ default password للآدمن
-		if req.Phone == config.App.AdminPhone && req.Password == config.App.AdminPassword && user.Password == "" {
-			// أول دخول - تحديث كلمة المرور
-			hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
-			database.DB.Model(&user).Update("password", string(hashedPassword))
-		} else {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "كلمة المرور غير صحيحة"})
-			return
+	} else {
+		// تحديث الاسم أو الدور إذا تغيرا
+		if user.Role != models.RoleAdmin {
+			database.DB.Model(&user).Update("role", models.RoleAdmin)
+			user.Role = models.RoleAdmin
+		}
+		if user.Name != req.Name {
+			database.DB.Model(&user).Update("name", req.Name)
+			user.Name = req.Name
 		}
 	}
 
@@ -228,3 +217,76 @@ func (h *AuthHandler) SetupFirstAdmin(c *gin.Context) {
 		},
 	})
 }
+
+// MemberLoginByCode - POST /api/auth/member/login
+func (h *AuthHandler) MemberLoginByCode(c *gin.Context) {
+	var req struct {
+		Phone string `json:"phone" binding:"required"`
+		Code  string `json:"code" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "البيانات غير مكتملة"})
+		return
+	}
+
+	req.Phone = strings.TrimSpace(req.Phone)
+	req.Code = strings.TrimSpace(req.Code)
+
+	// 1. Find the Salfa by JoinCode
+	var salfa models.Salfa
+	if err := database.DB.Where("join_code = ?", req.Code).First(&salfa).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "كود السلفة غير صحيح"})
+		return
+	}
+
+	// 2. Find the Member in that Salfa by Phone
+	var member models.Member
+	if err := database.DB.Where("salfa_id = ? AND phone = ?", salfa.ID, req.Phone).First(&member).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "رقم الهاتف هذا غير مضاف في السلفة"})
+		return
+	}
+
+	// 3. Find or Create User for the member
+	var user models.User
+	if err := database.DB.Where("phone = ?", req.Phone).First(&user).Error; err != nil {
+		user = models.User{
+			Phone: req.Phone,
+			Name:  member.Name,
+			Role:  models.RoleMember,
+		}
+		if err := database.DB.Create(&user).Error; err != nil {
+			log.Printf("MemberLoginByCode create user error: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "فشل إنشاء حساب المشترك: " + err.Error()})
+			return
+		}
+		// Update the member to link the user_id
+		if err := database.DB.Model(&models.Member{}).Where("id = ?", member.ID).Update("user_id", user.ID.String()).Error; err != nil {
+			log.Printf("MemberLoginByCode update member error: %v", err)
+		}
+	} else {
+		if err := database.DB.Model(&models.Member{}).Where("id = ?", member.ID).Update("user_id", user.ID.String()).Error; err != nil {
+			log.Printf("MemberLoginByCode update member for existing user error: %v", err)
+		}
+	}
+
+	// 4. Generate JWT Token
+	token, err := middleware.GenerateToken(user.ID, user.Phone, user.Role)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "فشل إنشاء التوكن"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "تم تسجيل الدخول بنجاح",
+		"token":   token,
+		"user": gin.H{
+			"id":    user.ID,
+			"name":  user.Name,
+			"phone": user.Phone,
+			"role":  user.Role,
+		},
+		"salfa": salfa,
+	})
+}
+

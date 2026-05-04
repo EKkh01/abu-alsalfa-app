@@ -1,6 +1,9 @@
 package models
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +30,7 @@ type Salfa struct {
 	EndDate            time.Time      `json:"end_date"`                                                  // محسوب تلقائياً
 	Status             SalfaStatus    `gorm:"type:varchar(20);default:'setup'" json:"status"`
 	CreatedByID        uuid.UUID      `gorm:"type:varchar(36);not null" json:"created_by_id"`                   // أبو السلفة
+	JoinCode           string         `gorm:"type:varchar(50);uniqueIndex" json:"join_code"`                     // كود الانضمام المميز
 	CreatedBy          User           `gorm:"foreignKey:CreatedByID" json:"created_by,omitempty"`
 	Members            []Member       `gorm:"foreignKey:SalfaID" json:"members,omitempty"`
 	DrawResults        []DrawResult   `gorm:"foreignKey:SalfaID" json:"draw_results,omitempty"`
@@ -42,6 +46,13 @@ func (s *Salfa) BeforeCreate(tx *gorm.DB) error {
 	// حساب تاريخ الانتهاء تلقائياً إذا لم يتم إدخاله
 	if s.EndDate.IsZero() {
 		s.EndDate = s.StartDate.AddDate(0, s.TotalMonths, 0)
+	}
+	// توليد كود انضمام فريد للسلفة
+	if s.JoinCode == "" {
+		bytes := make([]byte, 3)
+		if _, err := rand.Read(bytes); err == nil {
+			s.JoinCode = "SALFA-" + strings.ToUpper(hex.EncodeToString(bytes))
+		}
 	}
 	return nil
 }

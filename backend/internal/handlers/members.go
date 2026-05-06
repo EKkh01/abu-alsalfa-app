@@ -32,6 +32,24 @@ func (h *MemberHandler) AddMember(c *gin.Context) {
 		return
 	}
 
+	// --- التحقق من قيود النسخة المجانية للمشتركين ---
+	var salfa models.Salfa
+	if err := database.DB.First(&salfa, "id = ?", salfaID).Error; err == nil {
+		var creator models.User
+		database.DB.First(&creator, "id = ?", salfa.CreatedByID)
+
+		if !creator.IsVIP {
+			var currentMembersCount int64
+			database.DB.Model(&models.Member{}).Where("salfa_id = ?", salfaID).Count(&currentMembersCount)
+			if currentMembersCount >= 5 {
+				c.JSON(http.StatusForbidden, gin.H{
+					"error": "الحد الأقصى للمشتركين في السلفة الواحدة للنسخة المجانية هو 5 أشخاص. يرجى الاشتراك لزيادة العدد. 👥",
+				})
+				return
+			}
+		}
+	}
+
 	// التحقق من قيم السهم المسموح بها
 	validShares := map[float64]bool{0.5: true, 1.0: true, 2.0: true}
 	if !validShares[req.ShareCount] {

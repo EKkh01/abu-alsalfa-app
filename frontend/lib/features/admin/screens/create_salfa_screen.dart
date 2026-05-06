@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/services/api_service.dart';
+import 'vip_activation_screen.dart';
 
 class CreateSalfaScreen extends StatefulWidget {
   const CreateSalfaScreen({super.key});
@@ -68,11 +69,30 @@ class _CreateSalfaScreenState extends State<CreateSalfaScreen> {
     setState(() => _isLoading = true);
 
     try {
+      // --- التحقق من قيود النسخة المجانية للمشتركين ---
+      final user = await apiService.getSavedUser();
+      final isVIP = user?['is_vip'] ?? false;
+      final amount = double.parse(_totalShareAmountController.text);
+      final memberCount = int.parse(_totalMonthsController.text);
+
+      if (!isVIP) {
+        if (amount > 1000000) {
+          _showVIPUpgradeDialog('الحد الأقصى لمبلغ السلفة في النسخة المجانية هو 1,000,000 د.ع. يرجى الترقية لـ VIP للمبالغ الأكبر.');
+          setState(() => _isLoading = false);
+          return;
+        }
+        if (memberCount > 5) {
+          _showVIPUpgradeDialog('الحد الأقصى للمشاركين في النسخة المجانية هو 5 أشخاص فقط. يرجى الترقية لـ VIP لإضافة عدد أكبر.');
+          setState(() => _isLoading = false);
+          return;
+        }
+      }
+
       final data = {
         'name': _nameController.text.trim(),
-        'total_share_amount': double.parse(_totalShareAmountController.text),
+        'total_share_amount': amount,
         'monthly_installment': double.parse(_monthlyInstallmentController.text),
-        'total_months': int.parse(_totalMonthsController.text),
+        'total_months': memberCount,
         'start_date': _startDate!.toUtc().toIso8601String(),
         'end_date': _endDate!.toUtc().toIso8601String(),
       };
@@ -94,6 +114,31 @@ class _CreateSalfaScreenState extends State<CreateSalfaScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showVIPUpgradeDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E254A),
+        title: const Text('ترقية الحساب 🌟', style: TextStyle(color: AppColors.goldAccent)),
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const VipActivationScreen()));
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.goldAccent),
+            child: const Text('تفعيل VIP الآن', style: TextStyle(color: Colors.black)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _pickDate() async {

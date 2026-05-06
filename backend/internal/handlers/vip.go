@@ -43,7 +43,7 @@ func (h *VIPHandler) RequestCode(c *gin.Context) {
 	var existingCode models.VIPCode
 	if err := database.DB.Where("user_id = ? AND is_used = ?", userID, false).First(&existingCode).Error; err == nil {
 		c.JSON(http.StatusOK, gin.H{
-			"message": "لديك طلب اشتراك مسبق! يرجى مراسلتنا على الانستغرام لاستلام كودك.",
+			"message": "لديك طلب اشتراك مسبق! يرجى مراسلتنا على الانستغرام @qimadev لاستلام كودك.",
 		})
 		return
 	}
@@ -69,7 +69,7 @@ func (h *VIPHandler) RequestCode(c *gin.Context) {
 	fmt.Printf("\n👑 [طلب اشتراك VIP جديد] الاسم: %s | الرقم: %s | الكود: %s\n\n", user.Name, user.Phone, codeStr)
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "تم رفع طلبك بنجاح! يرجى مراسلتنا على الانستغرام لتفعيل الاشتراك واستلام الكود.",
+		"message": "تم رفع طلبك بنجاح! يرجى مراسلتنا على الانستغرام @qimadev لتفعيل الاشتراك واستلام الكود.",
 	})
 }
 

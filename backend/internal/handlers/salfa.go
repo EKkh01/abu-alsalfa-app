@@ -32,6 +32,30 @@ func (h *SalfaHandler) Create(c *gin.Context) {
 
 	adminID := middleware.GetCurrentUserID(c)
 
+	// --- جلب بيانات المستخدم للتحقق من حالة الـ VIP والقيود ---
+	var user models.User
+	database.DB.First(&user, "id = ?", adminID)
+
+	if !user.IsVIP {
+		// 1. القيد على عدد السلفات (واحدة فقط مجانية)
+		var activeSalfasCount int64
+		database.DB.Model(&models.Salfa{}).Where("created_by_id = ? AND status != ?", adminID, models.SalfaStatusCompleted).Count(&activeSalfasCount)
+		if activeSalfasCount >= 1 {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": "لقد وصلت للحد الأقصى للسلفات المجانية (سلفة واحدة). يرجى الاشتراك في النسخة الممتازة لإضافة سلفات غير محدودة. 🚀",
+			})
+			return
+		}
+
+		// 2. القيد على المبلغ الكلي (مليون دينار كحد أقصى)
+		if req.TotalShareAmount > 1000000 {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": "الحد الأقصى لمبلغ السلفة في النسخة المجانية هو 1,000,000 د.ع. يرجى الاشتراك للتمتع بمبالغ غير محدودة. 💰",
+			})
+			return
+		}
+	}
+
 	salfa := models.Salfa{
 		Name:               req.Name,
 		TotalShareAmount:   req.TotalShareAmount,

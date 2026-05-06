@@ -61,7 +61,7 @@ class _VipActivationScreenState extends State<VipActivationScreen> {
             backgroundColor: const Color(0xFF1E254A),
             title: const Text('تم رفع الطلب بنجاح! 🎉', style: TextStyle(color: AppColors.success)),
             content: Text(
-              res['message'] ?? 'تم إرسال طلبك. يرجى مراسلتنا على الانستغرام لاستلام كود التفعيل الخاص بك.',
+              res['message'] ?? 'تم إرسال طلبك بنجاح. يرجى مراسلتنا على الانستغرام @qimadev (قمة المشاريع) لاستلام كود التفعيل الخاص بك.',
               style: const TextStyle(color: Colors.white, height: 1.5),
             ),
             actions: [
@@ -75,8 +75,14 @@ class _VipActivationScreenState extends State<VipActivationScreen> {
       }
     } catch (e) {
       if (mounted) {
+        String errorMsg = e.toString();
+        if (errorMsg.contains('لديك طلب')) {
+          errorMsg = 'لديك طلب اشتراك مسبق قيد الانتظار! يرجى مراسلتنا على الانستغرام @qimadev لاستلام كودك.';
+        } else {
+          errorMsg = 'حدث خطأ أثناء رفع الطلب. يرجى المحاولة لاحقاً.';
+        }
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString().contains('لديك طلب') ? 'لديك طلب مسبق قيد الانتظار!' : 'حدث خطأ. حاول مرة أخرى.'),
+          content: Text(errorMsg),
           backgroundColor: AppColors.error,
         ));
       }
@@ -87,15 +93,15 @@ class _VipActivationScreenState extends State<VipActivationScreen> {
 
   void _contactInsta() {
     // صفحة الانستغرام
-    const instaPage = "@AbuAlSalfa"; 
+    const instaPage = "qimadev"; 
     
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E254A),
-        title: const Text('تواصل معنا', style: TextStyle(color: AppColors.goldAccent)),
+        title: const Text('تواصل معنا على انستغرام 📸', style: TextStyle(color: AppColors.goldAccent)),
         content: const Text(
-          'للحصول على كود التفعيل بعد تقديم الطلب، يرجى مراسلتنا على صفحتنا في الانستغرام:\n\n$instaPage\n\nواذكر رقم هاتفك لكي نعطيك الكود المخصص لك.',
+          'للحصول على كود التفعيل، يرجى مراسلتنا على صفحة "قمة المشاريع":\n\n@qimadev\n\nأرسل لنا رقم هاتفك لكي نقوم بتفعيل حسابك VIP فوراً.',
           style: TextStyle(color: Colors.white, height: 1.5),
         ),
         actions: [

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import '../../../core/theme/app_theme.dart';
@@ -821,7 +823,13 @@ class _SalfaDetailsScreenState extends State<SalfaDetailsScreen> with SingleTick
           
           // كود الانضمام
           if (salfa['join_code'] != null) ...[
-            _infoCard(Icons.vpn_key, 'كود السلفة للمشتركين', salfa['join_code'].toString(), AppColors.goldAccent),
+            _infoCard(
+              Icons.vpn_key, 
+              'كود السلفة للمشتركين', 
+              salfa['join_code'].toString(), 
+              AppColors.goldAccent,
+              onTap: () => _copyToClipboard(salfa['join_code'].toString()),
+            ),
             const SizedBox(height: 32),
           ],
 
@@ -867,14 +875,36 @@ class _SalfaDetailsScreenState extends State<SalfaDetailsScreen> with SingleTick
     );
   }
 
-  Widget _infoCard(IconData icon, String label, String value, Color color) {
+  Widget _infoCard(IconData icon, String label, String value, Color color, {VoidCallback? onTap}) {
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
+        onTap: onTap,
         leading: CircleAvatar(backgroundColor: color.withOpacity(0.2), child: Icon(icon, color: color)),
         title: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 14)),
-        trailing: Text(value, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.copy, size: 18, color: color.withOpacity(0.7)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _copyToClipboard(String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('تم نسخ الكود: $text 📋', style: const TextStyle(fontFamily: 'Tajawal')),
+        backgroundColor: AppColors.emeraldGreen,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
       ),
     );
   }

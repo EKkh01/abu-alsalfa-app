@@ -1,7 +1,7 @@
 /// ثوابت التطبيق
 class AppConstants {
   // API Base URL
-  static const String apiBaseUrl = 'http://localhost:8080/api'; // Windows / iOS
+  static const String apiBaseUrl = 'https://abu-alsalfa-app-production.up.railway.app/api'; // Windows / iOS
   // static const String apiBaseUrl = 'http://10.0.2.2:8080/api'; // Android emulator
 
   // JWT Storage Key
